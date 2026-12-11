@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { getCacheManager } from './cache-manager'
 import { broadcastIncidentUpdate } from '../ipc/incidents'
 import { resolveLocation } from './geo-resolver'
+import { isSafeUrl } from '../utils/url-safety'
 import type { Incident, IncidentDomain, IncidentSeverity, FeedSource } from '../../shared/types'
 
 // ──────────────────────────────────────────────────────────────
@@ -294,6 +295,14 @@ export class FeedAggregator {
   }
 
   private async fetchFeed(feed: FeedSource): Promise<number> {
+    // Custom feed URLs are user-supplied and now persist across restarts,
+    // so re-validate at fetch time, not only in the add-feed IPC handler.
+    // This keeps a stored feed from bypassing SSRF checks if it was
+    // written by an older version or edited outside the Settings flow.
+    if (feed.id.startsWith('custom-') && !isSafeUrl(feed.url)) {
+      this.cache.updateFeedStatus(feed.id, new Date().toISOString(), 'URL blocked by SSRF protection')
+      return 0
+    }
     try {
       const etag = this.cache.getFeedMeta(feed.id, 'etag')
       const lastModified = this.cache.getFeedMeta(feed.id, 'lastModified')

@@ -193,17 +193,23 @@ export class CacheManager {
   }
 
   disableStaleFeedIds(activeIds: Set<string>): void {
+    // User-added feeds (id `custom-<uuid>`, see ipc/feeds.ts add-feed) are
+    // not registered by any built-in provider, so they are never in
+    // activeIds. Exempt them from stale cleanup or every custom feed the
+    // user adds in Settings is deleted on the next restart. Genuinely
+    // stale built-in feeds (removed/renamed in code) are still removed.
+    const isCustomFeed = (id: string): boolean => id.startsWith('custom-')
     if (isFallbackMode()) {
       const store = getFallbackStore()
       for (const [id] of store.feeds) {
-        if (!activeIds.has(id)) store.feeds.delete(id)
+        if (!activeIds.has(id) && !isCustomFeed(id)) store.feeds.delete(id)
       }
       return
     }
     const db = getDatabase()
     if (!db) return
     const rows = db.prepare('SELECT id FROM feeds').all() as Array<{ id: string }>
-    const toDisable = rows.filter(r => !activeIds.has(r.id)).map(r => r.id)
+    const toDisable = rows.filter(r => !activeIds.has(r.id) && !isCustomFeed(r.id)).map(r => r.id)
     if (toDisable.length === 0) return
     const del = db.prepare('DELETE FROM feeds WHERE id = ?')
     const tx = db.transaction(() => { for (const id of toDisable) del.run(id) })
