@@ -40,7 +40,18 @@ const API_KEY_DEFINITIONS: ApiKeyDefinition[] = [
 ]
 
 const DB_PREFIX = 'api_key_'
-const VALID_KEY_IDS = new Set(API_KEY_DEFINITIONS.map(d => d.id))
+// PATCH (2026-12-10, Batman Monitor / AI settings fix):
+// AI config keys used by AIService (src/main/services/ai-service.ts,
+// loadFromKeyManager / updateConfig). These are NOT in API_KEY_DEFINITIONS
+// — they are not shown in the API Keys UI — but ApiKeyManager.set() silently
+// drops any ID not in VALID_KEY_IDS, so before this fix every AI setting
+// (provider, Ollama URL/model, OpenAI key/model, custom URL/model/key)
+// was lost on restart and ARGUS fell back to provider 'custom'.
+// The guard in set()/delete() is left unchanged on purpose — only the
+// allow-list grows — so the v106-security test
+// ("only allows known key IDs") still passes.
+const AI_KEY_IDS = ['openai', 'ollama_url', 'ollama_model', 'openai_model', 'custom_ai_url', 'custom_ai_model', 'custom_ai_key', 'ai_provider'] as const
+const VALID_KEY_IDS = new Set([...API_KEY_DEFINITIONS.map(d => d.id), ...AI_KEY_IDS])
 
 export class ApiKeyManager {
   private cache: CacheManager

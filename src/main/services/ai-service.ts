@@ -198,16 +198,28 @@ export class AIService {
   }
 
   updateConfig(updates: Partial<AIConfig>) {
-    const allowed = ['provider', 'ollamaUrl', 'ollamaModel', 'openaiModel', 'customUrl', 'customModel', 'customKey'] as const
+    // PATCH (2026-12-10): 'openaiKey' was missing here, so even in memory
+    // the OpenAI key never updated via updateConfig() — the IPC handler
+    // (src/main/ipc/ai.ts, ALLOWED_AI_CONFIG_KEYS) already allowed it.
+    const allowed = ['provider', 'ollamaUrl', 'ollamaModel', 'openaiKey', 'openaiModel', 'customUrl', 'customModel', 'customKey'] as const
     const safe: Record<string, unknown> = {}
-    for (const k of allowed) { if (k in updates) safe[k] = updates[k] }
+    for (const k of allowed) {
+      if (!(k in updates)) continue
+      // PATCH (2026-12-10, security audit F1): getConfig() masks a set key
+      // as '***', and the Settings UI loads that masked value back into the
+      // editable field and sends it back on save. Saving it verbatim would
+      // overwrite the real key with the literal string '***'. Skip the
+      // sentinel in memory AND on disk — a real key is never '***'.
+      if ((k === 'openaiKey' || k === 'customKey') && updates[k] === '***') continue
+      safe[k] = updates[k]
+    }
     config = { ...config, ...safe }
     const mgr = getApiKeyManager()
-    if (updates.openaiKey !== undefined) mgr.set('openai', updates.openaiKey)
+    if (updates.openaiKey !== undefined && updates.openaiKey !== '***') mgr.set('openai', updates.openaiKey)
     if (updates.ollamaUrl !== undefined) mgr.set('ollama_url', updates.ollamaUrl)
     if (updates.customUrl !== undefined) mgr.set('custom_ai_url', updates.customUrl)
     if (updates.customModel !== undefined) mgr.set('custom_ai_model', updates.customModel)
-    if (updates.customKey !== undefined) mgr.set('custom_ai_key', updates.customKey)
+    if (updates.customKey !== undefined && updates.customKey !== '***') mgr.set('custom_ai_key', updates.customKey)
     if (updates.provider !== undefined) mgr.set('ai_provider', updates.provider)
     if (updates.ollamaModel !== undefined) mgr.set('ollama_model', updates.ollamaModel)
     if (updates.openaiModel !== undefined) mgr.set('openai_model', updates.openaiModel)
