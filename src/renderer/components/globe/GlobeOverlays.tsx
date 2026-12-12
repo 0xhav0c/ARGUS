@@ -39,6 +39,8 @@ function incidentsWithinGeoDegrees(a: Incident, b: Incident, maxDeg: number): bo
 const LAND_BOXES = [
   // North America (tighter - excludes open Atlantic/Pacific)
   { minLat: 48, maxLat: 72, minLng: -168, maxLng: -52 },   // Canada/Alaska
+  { minLat: 43, maxLat: 52, minLng: -67, maxLng: -52 },    // Atlantic Canada (NS/NB/PEI/NL island; v2 addition — fills the gap below lat 48 and east of lng -66)
+  { minLat: 52, maxLat: 60, minLng: -67, maxLng: -52 },    // Labrador (v2 addition)
   { minLat: 25, maxLat: 49, minLng: -130, maxLng: -66 },   // Continental US
   { minLat: 14, maxLat: 33, minLng: -118, maxLng: -86 },   // Mexico
   { minLat: 7, maxLat: 23, minLng: -90, maxLng: -60 },     // Central America + Caribbean islands
